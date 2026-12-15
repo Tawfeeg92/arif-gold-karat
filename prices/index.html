@@ -426,6 +426,13 @@ h1{margin-top:11px;font-size:clamp(17px,4.6vw,23px)}
   };
 
   /* ---- web mode: poll the reader proxy ---- */
+  /* aim for one request every POLL_MS, measured from the previous start,
+     so a slow answer does not push the next one a whole interval further out */
+  function schedule(){
+    var wait = Math.max(1200, POLL_MS - (Date.now() - cycleStart));
+    setTimeout(pull, wait);
+  }
+
   function pull(){
     if (busy) return;
     busy = true; cycleStart = Date.now();
@@ -446,7 +453,7 @@ h1{margin-top:11px;font-size:clamp(17px,4.6vw,23px)}
     }).catch(function(){
       /* keep what we have; setStatus() marks it offline when it gets old */
     }).then(function(){
-      clearTimeout(to); busy = false; setStatus();
+      clearTimeout(to); busy = false; setStatus(); schedule();
     });
   }
 
@@ -467,8 +474,7 @@ h1{margin-top:11px;font-size:clamp(17px,4.6vw,23px)}
       if (j && j !== "null") take(JSON.parse(j), ts);
     } catch (e) {}
   } else {
-    setInterval(pull, POLL_MS);
-    document.addEventListener("visibilitychange", function(){ if (!document.hidden) pull(); });
+    document.addEventListener("visibilitychange", function(){ if (!document.hidden && !busy) pull(); });
     pull();
   }
 
