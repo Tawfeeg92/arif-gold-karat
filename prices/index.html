@@ -288,9 +288,9 @@ h1{margin-top:11px;font-size:clamp(17px,4.6vw,23px)}
       </article>
     </div>
 
-    <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+    <div class="progress" id="prog" aria-hidden="true"><i id="bar"></i></div>
 
-    <p class="srcline">المصدر: <a href="https://www.dewanaldahab.com/ar/LivePricing" target="_blank" rel="noopener">ديوان الذهب · التسعير المباشر</a> · تحديث تلقائي كل 15 ثانية</p>
+    <p class="srcline">المصدر: <a href="https://www.dewanaldahab.com/ar/LivePricing" target="_blank" rel="noopener">ديوان الذهب · التسعير المباشر</a> <span id="modeNote">· تحديث تلقائي كل 5 ثوانٍ</span></p>
     <p class="note">الأونصة بالريال = الدولار × 3.75 · للعرض فقط</p>
 
   </main>
@@ -301,13 +301,17 @@ h1{margin-top:11px;font-size:clamp(17px,4.6vw,23px)}
   "use strict";
 
   var SRC = "https://r.jina.ai/https://www.dewanaldahab.com/ar/LivePricing";
-  var CACHE_KEY = "arif_gold_prices_v1";
-  var POLL_MS = 15000;      /* pull the source every 15 s */
-  var STALE_MS = 75000;     /* older than this and we say offline */
+  var CACHE_KEY = "arif_gold_prices_v2";
+  var POLL_MS = 5000;        /* web page: ask every 5 s */
   var FETCH_TIMEOUT = 12000;
-  var RATE = 3.75;          /* USD -> SAR */
+  var STALE_WEB = 30000;     /* 6 missed polls */
+  var STALE_NATIVE = 20000;  /* app pushes at least every 5 s */
+  var RATE = 3.75;           /* USD -> SAR */
 
-  var last = null, lastOkAt = 0, busy = false, cycleStart = Date.now(), firstTryAt = 0;
+  var NATIVE = (typeof window.ArifNative !== "undefined" && window.ArifNative !== null);
+
+  var last = null, lastOkAt = 0, busy = false;
+  var cycleStart = Date.now(), firstTryAt = Date.now();
 
   function $(id){ return document.getElementById(id); }
   function money(n){
@@ -318,8 +322,25 @@ h1{margin-top:11px;font-size:clamp(17px,4.6vw,23px)}
     var ap = h < 12 ? "ص" : "م", h12 = h % 12; if (h12 === 0) h12 = 12;
     return h12 + ":" + (m<10?"0":"") + m + ":" + (s<10?"0":"") + s + " " + ap;
   }
+  function num(v){
+    if (v === null || v === undefined) return NaN;
+    if (typeof v === "number") return v;
+    var s = String(v).replace(/[^0-9.]/g, "");
+    return s ? parseFloat(s) : NaN;
+  }
 
-  /* ---- read the numbers out of the rendered Diwan page ---- */
+  /* ---- sanity: never show a number we cannot stand behind ---- */
+  function sane(p){
+    var a = num(p.k24), b = num(p.k21), c = num(p.k18), x = num(p.xau);
+    if (!(isFinite(a) && isFinite(b) && isFinite(c) && isFinite(x))) return false;
+    if (!(a > b && b > c && c > 0)) return false;
+    if (Math.abs(a / b - 24 / 21) > 0.06 * (a / b)) return false;
+    if (Math.abs(b / c - 21 / 18) > 0.06 * (b / c)) return false;
+    if (x < 500 || x > 20000) return false;
+    return true;
+  }
+
+  /* ---- web mode: read the numbers out of the rendered Diwan page ---- */
   function parsePrices(text){
     var lines = String(text).split(/\r?\n/).map(function(s){ return s.trim(); }).filter(Boolean);
     function idx(label, from){
@@ -339,15 +360,6 @@ h1{margin-top:11px;font-size:clamp(17px,4.6vw,23px)}
     if (ig < 0) return null;
     var p = { k24: nextNum(i24), k21: nextNum(i21), k18: nextNum(i18), xau: nextNum(ig) };
     return sane(p) ? p : null;
-  }
-  function sane(p){
-    var a = p.k24, b = p.k21, c = p.k18, x = p.xau;
-    if (!(isFinite(a) && isFinite(b) && isFinite(c) && isFinite(x))) return false;
-    if (!(a > b && b > c && c > 0)) return false;
-    if (Math.abs(a / b - 24 / 21) > 0.06 * (a / b)) return false;
-    if (Math.abs(b / c - 21 / 18) > 0.06 * (b / c)) return false;
-    if (x < 500 || x > 20000) return false;
-    return true;
   }
 
   /* ---- paint ---- */
@@ -375,16 +387,18 @@ h1{margin-top:11px;font-size:clamp(17px,4.6vw,23px)}
   /* ---- status line ---- */
   function setStatus(){
     var live = $("live"), txt = $("liveText"), t = $("liveTime");
+    if (!live) return;
+    var stale = NATIVE ? STALE_NATIVE : STALE_WEB;
     var age = lastOkAt ? (Date.now() - lastOkAt) : Infinity;
-    if (last && age <= STALE_MS){
+    if (last && age <= stale){
       live.className = "livebar ok";
       txt.textContent = "مباشر من ديوان الذهب";
-      t.textContent = "آخر تحديث " + clock(lastOkAt);
+      t.textContent = (NATIVE ? "آخر قراءة " : "آخر تحديث ") + clock(lastOkAt);
     } else if (last){
       live.className = "livebar off";
       txt.innerHTML = "<b>غير متصل</b> · آخر سعر معروف";
       t.textContent = clock(lastOkAt);
-    } else if (!firstTryAt || Date.now() - firstTryAt < 9000){
+    } else if (Date.now() - firstTryAt < 9000){
       live.className = "livebar";
       txt.textContent = "جارٍ التحديث…";
       t.textContent = "—";
@@ -395,10 +409,27 @@ h1{margin-top:11px;font-size:clamp(17px,4.6vw,23px)}
     }
   }
 
-  /* ---- one pull ---- */
+  /* ---- one entry point for both modes ---- */
+  function take(obj, ts){
+    if (!obj || !sane(obj)) return false;
+    var prev = last;
+    last = { k24: num(obj.k24), k21: num(obj.k21), k18: num(obj.k18), xau: num(obj.xau) };
+    lastOkAt = (typeof ts === "number" && ts > 0) ? ts : Date.now();
+    apply(last, prev);
+    setStatus();
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ p: last, ts: lastOkAt })); } catch (e) {}
+    return true;
+  }
+
+  /* ---- the app pushes straight from Diwan here ---- */
+  window.ArifFeed = {
+    push: function(obj, ts){ return take(obj, ts); }
+  };
+
+  /* ---- web mode: poll the reader proxy ---- */
   function pull(){
     if (busy) return;
-    busy = true; cycleStart = Date.now(); if (!firstTryAt) firstTryAt = cycleStart;
+    busy = true; cycleStart = Date.now();
     var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
     var to = setTimeout(function(){ if (ctrl) ctrl.abort(); }, FETCH_TIMEOUT);
 
@@ -412,20 +443,15 @@ h1{margin-top:11px;font-size:clamp(17px,4.6vw,23px)}
     }).then(function(txt){
       var p = parsePrices(txt);
       if (!p) throw new Error("unparsed");
-      var prev = last;
-      last = { k24: p.k24, k21: p.k21, k18: p.k18, xau: p.xau };
-      lastOkAt = Date.now();
-      apply(last, prev);
-      try { localStorage.setItem(CACHE_KEY, JSON.stringify({ p: last, ts: lastOkAt })); } catch (e) {}
-      setStatus();
+      take(p, Date.now());
     }).catch(function(){
-      /* keep whatever we have; setStatus() will mark it offline after STALE_MS */
+      /* keep what we have; setStatus() marks it offline when it gets old */
     }).then(function(){
       clearTimeout(to); busy = false; setStatus();
     });
   }
 
-  /* ---- restore last known prices ---- */
+  /* ---- restore the last known prices ---- */
   try {
     var raw = localStorage.getItem(CACHE_KEY);
     if (raw){
@@ -434,20 +460,32 @@ h1{margin-top:11px;font-size:clamp(17px,4.6vw,23px)}
     }
   } catch (e) {}
 
-  /* ---- ticks: progress bar + offline detection ---- */
+  if (NATIVE){
+    var prog = $("prog"); if (prog) prog.style.display = "none";
+    var mn = $("modeNote"); if (mn) mn.textContent = "· قراءة مباشرة كل ثانية";
+    try {
+      var j = (window.ArifNative.lastJson ? window.ArifNative.lastJson() : null);
+      var ts = (window.ArifNative.lastTs ? window.ArifNative.lastTs() : 0);
+      if (j && j !== "null") take(JSON.parse(j), ts);
+    } catch (e) {}
+  } else {
+    var mn2 = $("modeNote"); if (mn2) mn2.textContent = "· تحديث تلقائي كل 5 ثوانٍ";
+    setInterval(pull, POLL_MS);
+    document.addEventListener("visibilitychange", function(){ if (!document.hidden) pull(); });
+    pull();
+  }
+
   setInterval(function(){
     var bar = $("bar");
-    var el = Date.now() - cycleStart;
-    if (bar) bar.style.width = Math.max(0, Math.min(100, (el / POLL_MS) * 100)) + "%";
+    if (bar && !NATIVE){
+      var el = Date.now() - cycleStart;
+      bar.style.width = Math.max(0, Math.min(100, (el / POLL_MS) * 100)) + "%";
+    }
     setStatus();
   }, 500);
-
-  setInterval(pull, POLL_MS);
-  document.addEventListener("visibilitychange", function(){
-    if (!document.hidden) pull();
-  });
-  pull();
 })();
+
 </script>
+
 </body>
 </html>
