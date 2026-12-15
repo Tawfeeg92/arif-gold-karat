@@ -564,6 +564,7 @@ main{max-width:520px;margin:0 auto;padding:14px 14px calc(92px + env(safe-area-i
     <h3>اختار صورة باسل</h3>
     <div class="avatar-grid" id="avatarGrid"></div>
     <div class="sheet-actions" style="margin-top:12px">
+      <button class="btn primary" id="avatarUpload" type="button">ارفع صورة</button>
       <button class="btn ghost" id="avatarAuto" type="button">الأحدث تلقائي</button>
       <button class="btn ghost" id="avatarCancel" type="button">إغلاق</button>
     </div>
@@ -591,6 +592,7 @@ main{max-width:520px;margin:0 auto;padding:14px 14px calc(92px + env(safe-area-i
 <input type="file" id="videoInput" accept="video/*" class="hidden">
 <input type="file" id="galleryInput" accept="image/*,video/*" multiple class="hidden">
 <input type="file" id="docInput" accept="application/pdf,image/*" multiple class="hidden">
+<input type="file" id="avatarInput" accept="image/*" class="hidden">
 <audio id="slideshowAudio" loop preload="none"></audio>
 
 
@@ -910,6 +912,7 @@ function addGalleryPhoto(g,file){
     return idbPut('media',key,rec).then(function(){
       state.galleries[g].push(rec);
       renderGallery(g); updateStorage();
+      return key;
     });
   });
 }
@@ -1201,23 +1204,29 @@ function currentAvatar(){
   }
   return newestPhoto();
 }
+function showTeddy(){
+  var img=$('avatarImg'), teddy=$('avatarTeddy');
+  img.removeAttribute('src'); img.hidden=true;
+  teddy.removeAttribute('hidden');
+}
 function renderAvatar(){
   var p=currentAvatar();
   var img=$('avatarImg'), teddy=$('avatarTeddy');
-  if(p && p.rec){
+  if(!p || !p.rec){ showTeddy(); return; }
+  try{
+    img.onerror=function(){ showTeddy(); };
     img.src=blobUrl(p.key+':thumb', p.rec.thumb||p.rec.blob);
-    img.hidden=false; teddy.setAttribute('hidden','hidden');
+    img.hidden=false;
+    teddy.setAttribute('hidden','hidden');
     img.alt='صورة باسل';
-  }else{
-    img.removeAttribute('src'); img.hidden=true; teddy.removeAttribute('hidden');
-  }
+  }catch(e){ showTeddy(); }
 }
 function openAvatarPicker(){
   var grid=$('avatarGrid');
   grid.innerHTML='';
   var photos=allPhotos();
   if(!photos.length){
-    grid.innerHTML='<div class="avatar-empty" style="grid-column:1/-1">لسه مفيش صور مرفوعة.<br>ارفع صورة في «أول يوم» أو الشهور وهيظهر هنا.</div>';
+    grid.innerHTML='<div class="avatar-empty" style="grid-column:1/-1">لسه مفيش صور مرفوعة.<br>اضغط «ارفع صورة» تحت واختار صورة باسل من جهازك.</div>';
   }else{
     photos.sort(function(a,b){ return (b.rank-a.rank) || ((b.rec.addedAt||0)-(a.rec.addedAt||0)); });
     var active=currentAvatar();
@@ -1236,10 +1245,12 @@ function openAvatarPicker(){
 }
 function setAvatar(key){
   state.profile.avatar=key||null;
-  idbPut('meta','profile',state.profile).then(function(){
-    renderAvatar();
-    $('avatarWrap').classList.remove('open');
-    toast('تم تغيير الصورة');
+  renderAvatar();
+  $('avatarWrap').classList.remove('open');
+  toast('تم تغيير الصورة');
+  idbPut('meta','profile',state.profile).catch(function(err){
+    console.error(err);
+    toast('الصورة اتغيرت بس مش اتخزنت');
   });
 }
 
@@ -1645,6 +1656,17 @@ function bindUI(){
 
 
   $('avatarBtn').addEventListener('click',openAvatarPicker);
+  $('avatarUpload').addEventListener('click',function(){ $('avatarInput').click(); });
+  $('avatarInput').addEventListener('change',function(e){
+    var f=e.target.files && e.target.files[0];
+    e.target.value='';
+    if(!f) return;
+    if((f.type||'').indexOf('image/')!==0){ toast('اختار صورة'); return; }
+    toast('بيتحفظ...');
+    addGalleryPhoto('misc', f).then(function(key){
+      if(key){ setAvatar(key); renderGallery('misc'); }
+    }).catch(function(err){ console.error(err); toast('مش قادر أحفظ الصورة'); });
+  });
   $('avatarCancel').addEventListener('click',function(){ $('avatarWrap').classList.remove('open'); });
   $('avatarAuto').addEventListener('click',function(){ setAvatar(null); });
   $('avatarWrap').addEventListener('click',function(e){ if(e.target===$('avatarWrap')) $('avatarWrap').classList.remove('open'); });
@@ -1694,7 +1716,7 @@ function init(){
   openDB().then(function(handle){
     db=handle;
     return idbGet('meta','profile').then(function(prof){
-      if(prof && prof.name){ state.profile={name:prof.name, birth:prof.birth||DEFAULT_PROFILE.birth}; }
+      if(prof && prof.name){ state.profile={name:prof.name, birth:prof.birth||DEFAULT_PROFILE.birth, avatar:prof.avatar||null}; }
       return idbEntries('media');
     }).then(function(entries){
       entries.forEach(function(item){
