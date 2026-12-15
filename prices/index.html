@@ -190,8 +190,10 @@ header.top{margin-bottom:16px}
 h1{margin-top:11px;font-size:clamp(17px,4.6vw,23px)}
 .lede{margin-top:8px;font-size:13px;line-height:1.72;max-width:42ch}
 .rule{margin-top:14px}
-.livebar{display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap;
-  font-size:13px;color:var(--muted);margin:0 0 16px;line-height:1.6}
+.livebar{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  font-size:13px;color:var(--muted);margin:0 0 14px;line-height:1.6;text-align:center}
+.livebar .l1{display:inline-flex;align-items:center;gap:8px}
+.livebar .l2{font-family:var(--lat);font-size:12px;color:var(--dim);letter-spacing:.01em}
 .livebar .dot{width:9px;height:9px;border-radius:50%;flex:none;
   background:var(--g3);box-shadow:0 0 0 4px rgba(207,159,66,.13);
   transition:background .35s ease,box-shadow .35s ease}
@@ -200,8 +202,8 @@ h1{margin-top:11px;font-size:clamp(17px,4.6vw,23px)}
 @keyframes breathe{0%,100%{opacity:1}50%{opacity:.45}}
 .livebar b{color:var(--ink);font-weight:600}
 .livebar .sep{color:var(--dim)}
-.livebar.off{color:#ffc0c0;border:1px solid rgba(255,143,143,.34);border-radius:999px;
-  padding:6px 14px;background:rgba(255,143,143,.07);width:max-content;margin:0 auto 16px}
+.livebar.off{color:#ffc0c0;border:1px solid rgba(255,143,143,.34);border-radius:16px;
+  padding:7px 16px;background:rgba(255,143,143,.07);width:max-content;margin:0 auto 14px}
 .livebar.off #liveText b{color:#ffb4b4}
 .prow.na .num{color:var(--dim);opacity:.55;letter-spacing:.12em}
 .pgrid{display:grid;grid-template-columns:1fr;gap:10px}
@@ -252,17 +254,14 @@ h1{margin-top:11px;font-size:clamp(17px,4.6vw,23px)}
       <p class="brand"><span class="brand-ar">عارف للذهب</span></p>
     </div>
     <p class="brand-en"><span>Arif Gold</span><span class="diamond" aria-hidden="true"></span><span class="translit">عارف جولد</span></p>
-    <h1>أسعار الذهب الحية</h1>
-    <p class="lede">عيار 24 و21 و18 بالريال للجرام، والأونصة بالريال والدولار، <b>تتحدّث تلقائياً</b> من ديوان الذهب بدون أي زر.</p>
+    <h1>أسعار الذهب مباشرة (الآن)</h1>
     <div class="rule" aria-hidden="true"></div>
   </header>
 
   <main>
     <div class="livebar" id="live" role="status" aria-live="polite">
-      <span class="dot" aria-hidden="true"></span>
-      <span id="liveText">جارٍ التحديث…</span>
-      <span class="sep" aria-hidden="true">·</span>
-      <span id="liveTime">—</span>
+      <span class="l1"><span class="dot" aria-hidden="true"></span><span id="liveText">جارٍ التحديث…</span></span>
+      <span class="l2" id="liveTime">—</span>
     </div>
 
     <div class="pgrid">
@@ -290,8 +289,8 @@ h1{margin-top:11px;font-size:clamp(17px,4.6vw,23px)}
 
     <div class="progress" id="prog" aria-hidden="true"><i id="bar"></i></div>
 
-    <p class="srcline">المصدر: <a href="https://www.dewanaldahab.com/ar/LivePricing" target="_blank" rel="noopener">ديوان الذهب · التسعير المباشر</a> <span id="modeNote">· تحديث تلقائي كل 5 ثوانٍ</span></p>
-    <p class="note">الأونصة بالريال = الدولار × 3.75 · للعرض فقط</p>
+    <p class="srcline"><a href="https://www.dewanaldahab.com/ar/LivePricing" target="_blank" rel="noopener">التسعير المباشر</a></p>
+    <p class="note">الأونصة بالريال = الدولار × 3.75</p>
 
   </main>
 </div>
@@ -392,8 +391,8 @@ h1{margin-top:11px;font-size:clamp(17px,4.6vw,23px)}
     var age = lastOkAt ? (Date.now() - lastOkAt) : Infinity;
     if (last && age <= stale){
       live.className = "livebar ok";
-      txt.textContent = "مباشر من ديوان الذهب";
-      t.textContent = (NATIVE ? "آخر قراءة " : "آخر تحديث ") + clock(lastOkAt);
+      txt.textContent = "من ديوان الذهب";
+      t.textContent = "آخر تحديث " + clock(lastOkAt);
     } else if (last){
       live.className = "livebar off";
       txt.innerHTML = "<b>غير متصل</b> · آخر سعر معروف";
@@ -462,14 +461,12 @@ h1{margin-top:11px;font-size:clamp(17px,4.6vw,23px)}
 
   if (NATIVE){
     var prog = $("prog"); if (prog) prog.style.display = "none";
-    var mn = $("modeNote"); if (mn) mn.textContent = "· قراءة مباشرة كل ثانية";
     try {
       var j = (window.ArifNative.lastJson ? window.ArifNative.lastJson() : null);
       var ts = (window.ArifNative.lastTs ? window.ArifNative.lastTs() : 0);
       if (j && j !== "null") take(JSON.parse(j), ts);
     } catch (e) {}
   } else {
-    var mn2 = $("modeNote"); if (mn2) mn2.textContent = "· تحديث تلقائي كل 5 ثوانٍ";
     setInterval(pull, POLL_MS);
     document.addEventListener("visibilitychange", function(){ if (!document.hidden) pull(); });
     pull();
