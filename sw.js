@@ -29,6 +29,8 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET') return;
+  // صفحة ذكريات باسل على مسارها الخاص: ما تلمسش كاش صفحة الذهب
+  if (req.url.indexOf('/arif-gold-karat/basil/') !== -1) return;
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req).then(function (res) {
