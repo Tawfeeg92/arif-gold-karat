@@ -501,21 +501,21 @@ h1{
     if(!b.entity) b.entity = "مؤسسة";
   });
 
-  // migration: a device that used the movements-only version gets the sales tab seeded once
-  if(state.v2seed !== 2){
+  // migration: bring the sales tab + branch targets + entity split to devices that predate it
+  if(state.v2seed !== 3){
     var SEED = seed();
     if(!state.sales || Object.keys(state.sales).length === 0){
       state.sales = SEED.sales;
-      state.branches.forEach(function(b){
-        for(var i=0;i<SEED.branches.length;i++){
-          if(SEED.branches[i].id === b.id){
-            if(!b.target) b.target = SEED.branches[i].target;
-            if(SEED.branches[i].entity) b.entity = SEED.branches[i].entity;
-          }
-        }
-      });
     }
-    state.v2seed = 2;
+    state.branches.forEach(function(b){
+      for(var i=0;i<SEED.branches.length;i++){
+        if(SEED.branches[i].id === b.id){
+          if(!b.target) b.target = SEED.branches[i].target;
+          if(SEED.branches[i].entity) b.entity = SEED.branches[i].entity;
+        }
+      }
+    });
+    state.v2seed = 3;
     try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
   }
 
