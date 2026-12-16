@@ -496,11 +496,28 @@ h1{
   }
 
   var state = load();
-  if(!state.sales) state.sales = {};
   state.branches.forEach(function(b){
     if(b.target === undefined) b.target = 0;
     if(!b.entity) b.entity = "مؤسسة";
   });
+
+  // migration: a device that used the movements-only version gets the sales tab seeded once
+  if(!state.v2seed){
+    var SEED = seed();
+    if(!state.sales || Object.keys(state.sales).length === 0){
+      state.sales = SEED.sales;
+      state.branches.forEach(function(b){
+        for(var i=0;i<SEED.branches.length;i++){
+          if(SEED.branches[i].id === b.id){
+            if(!b.target) b.target = SEED.branches[i].target;
+            if(!b.entity) b.entity = SEED.branches[i].entity;
+          }
+        }
+      });
+    }
+    state.v2seed = true;
+    try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+  }
 
   // ---------- helpers ----------
   function pad(n){ return (n<10?"0":"")+n; }
