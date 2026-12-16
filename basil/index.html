@@ -1362,6 +1362,7 @@ function renderDocs(){
   var list=$('docsList');
   list.innerHTML='';
   $('docsCount').innerHTML = state.docs.length ? numSpan(state.docs.length)+' ملف' : '';
+  $('docsCount').style.display = state.docs.length ? '' : 'none';
   if(!state.docs.length){
     list.innerHTML='<div class="docs-empty">لسه مفيش وثائق.<br>ارفع شهادة الميلاد أو الباسبورت أو أي ورقة تخص باسل.</div>';
     return;
