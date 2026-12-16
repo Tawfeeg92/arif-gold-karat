@@ -173,7 +173,9 @@ h1{
 .cellinput{
   flex:1;min-width:0;width:100%;font-family:var(--ar);font-size:10px;padding:2px 3px;border-radius:6px;
   border:1px solid var(--line-strong);background:#2a2114;color:var(--ink);color-scheme:dark;outline:none;
+  text-align:center;direction:ltr;
 }
+.cellinput::placeholder{color:rgba(192,171,137,.5);font-size:8.5px;direction:ltr}
 .paid{
   flex:none;width:17px;height:17px;border-radius:5px;border:1px solid rgba(95,211,154,.35);
   background:rgba(95,211,154,.14);color:var(--good);font-size:9px;line-height:1;cursor:pointer;padding:0;
@@ -277,7 +279,7 @@ h1{
 
   <section class="stats" id="stats"></section>
   <div class="stale" id="stale"></div>
-  <div class="hintbar">اضغط على أي تاريخ أو اسم فرع تعدّله في مكانه — <kbd>Enter</kbd> يحفظ · <kbd>Esc</kbd> يلغي</div>
+  <div class="hintbar">اضغط أي تاريخ واكتبه بنفسك (يوم/شهر/سنة) — <kbd>Enter</kbd> يحفظ · <kbd>Esc</kbd> يلغي</div>
   <section id="branches"></section>
 
   <p class="note" id="note"></p>
@@ -293,7 +295,7 @@ h1{
   <div class="backdrop" data-close="1"></div>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <h2 id="sheetTitle">فرع جديد</h2>
-    <p class="hint">اكتب بيانات الفرع مرة واحدة، وبعد كده عدّل أي تاريخ من الكارت نفسه.</p>
+    <p class="hint">اكتب التاريخ بنفسك: يوم/شهر/سنة زي 30/11/2026 — والأرقام العربية (٣٠/١١/٢٠٢٦) مقبولة برضه. سيب الخانة فاضية لو لسه ما وصلش.</p>
     <div class="grid2">
       <div class="field">
         <label for="f_name">اسم الفرع<span class="en">Branch</span></label>
@@ -310,24 +312,24 @@ h1{
     </div>
     <div class="field">
       <label for="f_movement">الحركة واصلة حتى<span class="en">Movement received</span></label>
-      <input id="f_movement" type="date">
+      <input id="f_movement" type="text" inputmode="numeric" placeholder="30/11/2026" dir="ltr" autocomplete="off">
     </div>
     <div class="field">
       <label for="f_system">داخلة على السستم حتى<span class="en">Entered in system</span></label>
-      <input id="f_system" type="date">
+      <input id="f_system" type="text" inputmode="numeric" placeholder="30/11/2026" dir="ltr" autocomplete="off">
     </div>
     <div class="field">
       <label for="f_tab">المبيعات ع التاب حتى<span class="en">Tab sales</span></label>
-      <input id="f_tab" type="date">
+      <input id="f_tab" type="text" inputmode="numeric" placeholder="30/11/2026" dir="ltr" autocomplete="off">
     </div>
     <div class="field">
       <label for="f_bullion">السبائك حتى<span class="en">Bullion</span></label>
-      <input id="f_bullion" type="date">
+      <input id="f_bullion" type="text" inputmode="numeric" placeholder="30/11/2026" dir="ltr" autocomplete="off">
     </div>
     <div class="grid2">
       <div class="field">
         <label for="f_salMonth">رواتب شهر<span class="en">Salaries</span></label>
-        <input id="f_salMonth" type="month">
+        <input id="f_salMonth" type="text" inputmode="numeric" placeholder="11/2026" dir="ltr" autocomplete="off">
       </div>
       <div class="field">
         <label>&nbsp;</label>
@@ -601,32 +603,88 @@ h1{
     return null;
   }
 
-  // ---------- inline editing ----------
+  // ---------- typed date parsing (no calendar picker) ----------
+  function normalizeDigits(s){
+    return String(s==null?"":s)
+      .replace(/[\u0660-\u0669]/g, function(c){ return String(c.charCodeAt(0)-0x0660); })
+      .replace(/[\u06F0-\u06F9]/g, function(c){ return String(c.charCodeAt(0)-0x06F0); });
+  }
+  var DATE_ERR = "التاريخ مش مفهوم — اكتبه يوم/شهر/سنة زي 30/11/2026";
+  var MONTH_ERR = "الشهر مش مفهوم — اكتبه شهر/سنة زي 11/2026";
+
+  function parseDateText(str){
+    var s = normalizeDigits(str).replace(/[\/\\\-\.,\s]+/g, " ").trim();
+    if(!s) return {empty:true};
+    var p = s.split(" ");
+    if(p.length !== 3) return {error:true};
+    var a=+p[0], b=+p[1], c=+p[2], y, m, d;
+    if(p[0].length === 4){ y=a; m=b; d=c; }
+    else { d=a; m=b; y=c; if(p[2].length===2) y = 2000+c; }
+    if(!(y>=1990 && y<=2100) || !(m>=1 && m<=12) || !(d>=1 && d<=31)) return {error:true};
+    var dt = new Date(Date.UTC(y, m-1, d));
+    if(dt.getUTCFullYear()!==y || dt.getUTCMonth()!==m-1 || dt.getUTCDate()!==d) return {error:true};
+    return {value: y+"-"+pad(m)+"-"+pad(d)};
+  }
+  function parseMonthText(str){
+    var s = normalizeDigits(str).replace(/[\/\\\-\.,\s]+/g, " ").trim();
+    if(!s) return {empty:true};
+    var p = s.split(" ");
+    if(p.length !== 2) return {error:true};
+    var m, y;
+    if(p[0].length === 4){ y=+p[0]; m=+p[1]; }
+    else { m=+p[0]; y=+p[1]; if(p[1].length===2) y = 2000+y; }
+    if(!(y>=1990 && y<=2100) || !(m>=1 && m<=12)) return {error:true};
+    return {value: y+"-"+pad(m)};
+  }
+  function dateToText(iso){
+    if(!iso) return "";
+    var p = String(iso).split("-");
+    if(p.length!==3) return "";
+    return p[2]+"/"+p[1]+"/"+p[0];
+  }
+  function monthToText(ym){
+    if(!ym) return "";
+    var p = String(ym).split("-");
+    if(p.length!==2) return "";
+    return p[1]+"/"+p[0];
+  }
+
+  // ---------- inline editing (typed, Enter saves, Esc cancels) ----------
   function inlineInput(btn, opts){
     var inp = document.createElement("input");
-    inp.type = opts.type;
+    inp.type = "text";
     inp.className = opts.cls;
     inp.value = opts.value || "";
-    if(opts.type === "number"){ inp.min = "1"; inp.max = "365"; inp.step = "1"; inp.inputMode = "numeric"; }
+    inp.placeholder = opts.placeholder || "";
+    inp.setAttribute("dir","ltr");
+    inp.setAttribute("autocomplete","off");
+    if(opts.numeric !== false) inp.setAttribute("inputmode","numeric");
     btn.replaceWith(inp);
     inp.focus();
-    if(inp.select) { try{ inp.select(); }catch(e){} }
-    if(opts.type === "date" || opts.type === "month"){
-      try{ if(inp.showPicker) inp.showPicker(); }catch(e){}
-    }
+    try{ inp.setSelectionRange(0, inp.value.length); }catch(e){}
     var closed = false;
-    function finish(keep){
-      if(closed) return;
-      closed = true;
-      if(keep) opts.onSave(inp.value);
-      render();
+    function close(){ closed = true; render(); }
+    function saveNow(emptyClears){
+      var r = opts.parse(inp.value);
+      if(r.error){ toast(opts.errMsg); inp.focus(); return false; }
+      if(r.empty && !emptyClears){ return false; }
+      opts.onSave(r.empty ? "" : r.value);
+      close();
+      return true;
     }
     inp.addEventListener("keydown", function(ev){
-      if(ev.key === "Enter"){ ev.preventDefault(); finish(true); }
-      else if(ev.key === "Escape"){ ev.preventDefault(); finish(false); }
+      if(ev.key === "Enter"){ ev.preventDefault(); saveNow(true); }
+      else if(ev.key === "Escape"){ ev.preventDefault(); if(!closed) close(); }
     });
-    inp.addEventListener("change", function(){ finish(true); });
-    inp.addEventListener("blur", function(){ setTimeout(function(){ finish(true); }, 150); });
+    inp.addEventListener("blur", function(){
+      setTimeout(function(){
+        if(closed) return;
+        var r = opts.parse(inp.value);
+        if(r.error){ close(); toast(opts.errMsg); return; }
+        if(r.empty){ close(); return; }
+        opts.onSave(r.value); close();
+      }, 140);
+    });
     return inp;
   }
 
@@ -637,14 +695,15 @@ h1{
     if(!btn) return;
     var isSal = key === "salary";
     inlineInput(btn, {
-      type: isSal ? "month" : "date",
       cls: "cellinput",
-      value: isSal ? ((b.salary||{}).month||"") : (b[key]||""),
+      value: isSal ? monthToText((b.salary||{}).month) : dateToText(b[key]),
+      placeholder: isSal ? "11/2026" : "30/11/2026",
+      parse: isSal ? parseMonthText : parseDateText,
+      errMsg: isSal ? MONTH_ERR : DATE_ERR,
       onSave: function(v){
-        if(isSal){ b.salary = {month: v||"", paid: !!(b.salary||{}).paid}; }
-        else { b[key] = v||""; }
+        if(isSal){ b.salary = {month: v||"", paid: !!(b.salary||{}).paid}; toast(v ? "شهر الرواتب: " + fmtMonth(v) : "شهر الرواتب اتشال"); }
+        else { b[key] = v||""; toast(v ? "التاريخ اتحدّث" : "التاريخ اتشال"); }
         saveState();
-        toast(isSal ? "شهر الرواتب اتحدّث" : "التاريخ اتحدّث");
       }
     });
   }
@@ -655,12 +714,18 @@ h1{
     var btn = document.querySelector('[data-cycle="' + id + '"]');
     if(!btn) return;
     inlineInput(btn, {
-      type: "number", cls: "cellinput", value: Number(b.cycle)||30,
-      onSave: function(v){
-        var n = parseInt(v,10);
-        if(!n || n < 1 || n > 365) n = 30;
-        b.cycle = n; saveState(); toast("دورة " + b.name + ": " + n + " يوم");
-      }
+      cls: "cellinput",
+      value: String(Number(b.cycle)||30),
+      placeholder: "30",
+      parse: function(str){
+        var s = normalizeDigits(str).replace(/[^\d]/g,"");
+        if(!s) return {error:true};
+        var n = parseInt(s,10);
+        if(!n || n < 1 || n > 365) return {error:true};
+        return {value:n};
+      },
+      errMsg: "الدورة لازم رقم من 1 لـ 365 يوم",
+      onSave: function(v){ b.cycle = v; saveState(); toast("دورة " + b.name + ": " + v + " يوم"); }
     });
   }
 
@@ -670,12 +735,16 @@ h1{
     var btn = document.querySelector('[data-name="' + id + '"]');
     if(!btn) return;
     inlineInput(btn, {
-      type: "text", cls: "cellinput", value: b.name,
-      onSave: function(v){
-        var t = String(v||"").trim();
-        if(!t){ toast("الاسم ما ينفعش يكون فاضي"); return; }
-        b.name = t; saveState(); toast("الاسم اتحدّث");
-      }
+      cls: "cellinput",
+      numeric: false,
+      value: b.name,
+      parse: function(str){
+        var t = String(str||"").trim();
+        if(!t) return {error:true};
+        return {value:t};
+      },
+      errMsg: "اسم الفرع ما ينفعش يكون فاضي",
+      onSave: function(v){ b.name = v; saveState(); toast("الاسم اتحدّث"); }
     });
   }
 
@@ -717,7 +786,7 @@ h1{
   function openSheet(){
     $("f_name").value = ""; $("f_code").value = ""; $("f_cycle").value = 30;
     $("f_movement").value = ""; $("f_system").value = ""; $("f_tab").value = ""; $("f_bullion").value = "";
-    $("f_salMonth").value = isoToday().slice(0,7); $("f_salPaid").checked = false; $("f_note").value = "";
+    $("f_salMonth").value = monthToText(isoToday().slice(0,7)); $("f_salPaid").checked = false; $("f_note").value = "";
     $("sheet").classList.add("open");
     $("sheet").setAttribute("aria-hidden","false");
     setTimeout(function(){ $("f_name").focus(); }, 120);
@@ -734,18 +803,28 @@ h1{
   $("saveBtn").addEventListener("click", function(){
     var name = $("f_name").value.trim();
     if(!name){ toast("اكتب اسم الفرع"); return; }
-    var cycle = parseInt($("f_cycle").value,10);
+    var cycle = parseInt(normalizeDigits($("f_cycle").value),10);
     if(!cycle || cycle < 1 || cycle > 365) cycle = 30;
+    var mv = parseDateText($("f_movement").value);
+    if(mv.error){ toast("تاريخ الحركة: " + DATE_ERR); return; }
+    var sy = parseDateText($("f_system").value);
+    if(sy.error){ toast("تاريخ السستم: " + DATE_ERR); return; }
+    var tb = parseDateText($("f_tab").value);
+    if(tb.error){ toast("تاريخ التاب: " + DATE_ERR); return; }
+    var bu = parseDateText($("f_bullion").value);
+    if(bu.error){ toast("تاريخ السبائك: " + DATE_ERR); return; }
+    var sm = parseMonthText($("f_salMonth").value);
+    if(sm.error){ toast("شهر الرواتب: " + MONTH_ERR); return; }
     state.branches.push({
       id: "b" + Date.now().toString(36) + Math.random().toString(36).slice(2,6),
       name: name,
       code: $("f_code").value.trim(),
       cycle: cycle,
-      movement: $("f_movement").value || "",
-      system: $("f_system").value || "",
-      tab: $("f_tab").value || "",
-      bullion: $("f_bullion").value || "",
-      salary: {month: $("f_salMonth").value || "", paid: $("f_salPaid").checked},
+      movement: mv.empty ? "" : mv.value,
+      system: sy.empty ? "" : sy.value,
+      tab: tb.empty ? "" : tb.value,
+      bullion: bu.empty ? "" : bu.value,
+      salary: {month: sm.empty ? "" : sm.value, paid: $("f_salPaid").checked},
       note: $("f_note").value.trim()
     });
     saveState(); closeSheet(); render(); toast("تمت إضافة " + name);
