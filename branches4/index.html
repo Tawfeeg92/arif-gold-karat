@@ -228,12 +228,12 @@ h1{
 .chip.r{color:var(--bad);border-color:rgba(255,138,122,.35);background:rgba(255,138,122,.1)}
 .entities{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:0 0 8px}
 .entcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 10px}
-.entcard .el{font-size:9.5px;color:var(--muted)}
+.entcard .el{font-size:10px;color:var(--muted);line-height:1.4;white-space:normal;overflow-wrap:break-word}
 .entcard .ev{font-family:var(--num);font-size:15px;font-weight:700;margin-top:2px}
 .bw{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:0 0 12px}
 .bwcard{border-radius:12px;padding:8px 10px;border:1px solid var(--line);background:var(--card)}
-.bwcard .bl{font-size:9px;color:var(--muted)}
-.bwcard .bn{font-size:12px;font-weight:700;margin-top:2px}
+.bwcard .bl{font-size:10px;color:var(--muted);line-height:1.4;white-space:normal;overflow-wrap:break-word}
+.bwcard .bn{font-size:12.5px;font-weight:700;margin-top:2px;white-space:normal;overflow-wrap:break-word}
 .bwcard .bp{font-size:10px;font-weight:600;margin-top:1px}
 .scard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:11px 11px 9px;margin:0 0 9px;box-shadow:var(--shadow);backdrop-filter:blur(8px)}
 .shead{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -1027,7 +1027,7 @@ h1{
         '<div class="rtxt"><b style="color:' + col + '">' + Math.round(S.ach*100) + '%</b><span>achieved</span></div>' +
       '</div>' +
       '<div class="sumnums">' +
-        '<div class="lbl">إجمالي مبيعات اليوم<span class="en"> today total</span></div>' +
+        '<div class="lbl">إجمالي مبيعات اليوم</div>' +
         '<div class="big"><span class="n">' + fmtNum(S.tot) + '</span> <span class="cur">ر.س</span></div>' +
         '<div class="sub">المستهدف <span class="n">' + fmtNum(S.tgt) + '</span> · الفرق <span class="n">' + (S.diff>=0?"+":"-") + fmtNum(Math.abs(S.diff)) + '</span></div>' +
         '<div class="chips">' +
@@ -1038,14 +1038,14 @@ h1{
     '</div>';
 
     html += '<div class="entities">' +
-      '<div class="entcard"><div class="el">مبيعات المؤسسة<span class="en"> est.</span></div><div class="ev"><span class="n">' + fmtNum(S.m) + '</span></div></div>' +
-      '<div class="entcard"><div class="el">مبيعات الشركة<span class="en"> co.</span></div><div class="ev"><span class="n">' + fmtNum(S.s) + '</span></div></div>' +
+      '<div class="entcard"><div class="el">مبيعات المؤسسة</div><div class="ev"><span class="n">' + fmtNum(S.m) + '</span></div></div>' +
+      '<div class="entcard"><div class="el">مبيعات الشركة</div><div class="ev"><span class="n">' + fmtNum(S.s) + '</span></div></div>' +
     '</div>';
 
     if(best && worst){
       html += '<div class="bw">' +
-        '<div class="bwcard"><div class="bl">أفضل فرع<span class="en"> best</span></div><div class="bn">' + esc(best.b.name) + '</div><div class="bp ' + achClass(best.ach) + '"><span class="n">' + fmtPct(best.ach) + '</span> · <span class="n">' + fmtNum(best.total) + '</span></div></div>' +
-        '<div class="bwcard"><div class="bl">أضعف فرع<span class="en"> worst</span></div><div class="bn">' + esc(worst.b.name) + '</div><div class="bp ' + achClass(worst.ach) + '"><span class="n">' + fmtPct(worst.ach) + '</span> · <span class="n">' + fmtNum(worst.total) + '</span></div></div>' +
+        '<div class="bwcard"><div class="bl">أفضل فرع</div><div class="bn">' + esc(best.b.name) + '</div><div class="bp ' + achClass(best.ach) + '"><span class="n">' + fmtPct(best.ach) + '</span> · <span class="n">' + fmtNum(best.total) + '</span></div></div>' +
+        '<div class="bwcard"><div class="bl">أضعف فرع</div><div class="bn">' + esc(worst.b.name) + '</div><div class="bp ' + achClass(worst.ach) + '"><span class="n">' + fmtPct(worst.ach) + '</span> · <span class="n">' + fmtNum(worst.total) + '</span></div></div>' +
       '</div>';
     }
     $("salesSummary").innerHTML = html;
